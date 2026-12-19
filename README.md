@@ -1,123 +1,58 @@
-# Echo Mail – Audio-Based Email Assistant
+# Echo Mail
 
-Echo Mail is a real-time, voice-driven email platform that enables users to compose, edit, and manage emails using natural speech. The system supports conversational interaction, flexible workflows, email summarization, and AI-powered personalization based on recipient relationships.
+Echo Mail is a voice-first client for Gmail. Say what you want to send, and it writes the email, finds the right person in your contacts, and sends it once you've checked it.
 
-Access the application here: https://auag-assistant.vercel.app/
+Try it: https://auag-assistant.vercel.app/
 
-**Note on Google Permissions:**
-Since this is an academic project involving AI email summarization, it requires read-access to your inbox (`gmail.readonly`). As a result, Google will display an "Unverified App" warning during login.
-
-**To bypass this:**
-1. Click the "Sign in with Google" button.
-2. On the warning screen, click **Advanced** (bottom left).
-3. Select **Go to auag.onrender.com (unsafe)**.
-4. Type "Continue" to grant the AI agent access.
-
-*Rest assured, your data is processed in real-time and never stored permanently. You can revoke access at any time via your Google Account settings.*
-
-
----
-
-## Features
-
-* Voice-first email composition using real-time speech interaction
-* Flexible workflow (recipient, subject, and body can be provided in any order)
-* Conversational generation and iterative refinement of email content
-* Smart recipient disambiguation when multiple matches exist
-* AI-powered email summarization for incoming messages
-* Relationship-aware personalization that adapts tone and context over time
-* Live UI updates reflecting all changes
-* Schedule emails to be sent at a specified date and time
-
----
-
-
-## Screenshots
+![A drafted email, with the spoken instruction shown above it](assets/compose.png)
 
 <table>
   <tr>
-    <td colspan="3" align="center">
-      <img src="assets/compose-demo.png" alt="Top Image" width="600"/>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <img src="assets/relation-demo.png" alt="Bottom Left" width="200"/>
-    </td>
-    <td align="center">
-      <img src="assets/summary-demo.png" alt="Bottom Right" width="200"/>
-    </td>
-    <td align="center">
-      <img src="assets/schedule-demo.png" alt="Bottom Right" width="200"/>
-    </td>
+    <td width="72%"><img src="assets/summary.png" alt="An open email with its summary and a list of what it asks for" /></td>
+    <td><img src="assets/phone.png" alt="On a phone, asking which of two contacts was meant" /></td>
   </tr>
 </table>
 
----
+## What it does
 
-## Project Structure
+- **Write by voice or text.** One bar is always on screen. From the inbox it starts an email, on an open email it writes the reply, and in a draft it makes changes ("shorter", "cc Sam"). Every change can be undone.
+- **Finds people.** "Priya" is matched against your Google contacts. If there are two, it asks which one.
+- **Remembers relationships.** Once you've sent something to "my manager", it knows who that is next time.
+- **Summarizes** an email and lists what it asks you to do.
+- **Sends later**, with a list of what's waiting so you can cancel it.
+- **Gathers attachments** from the whole conversation, with previews for pictures.
+- **Covers everyday email:** reply, reply all, forward, search, archive, trash and spam.
 
-```
-AuAg - Assistant/
-├── backend/
-│   ├── app.py
-│   └── ...
-├── frontend/
-│   ├── src/
-│   ├── public/
-│   └── package.json
-├── .gitignore
-└── README.md
-```
+Shortcuts: `v` speak, `c` new message, `r` reply, `e` archive, `/` search, `Esc` back, `⌘/Ctrl + Enter` send.
 
----
+## Signing in
 
-## Tech Stack
+This is an academic project, so Google shows an "unverified app" warning. Choose **Advanced**, then **Go to auag.onrender.com (unsafe)**.
 
-### Backend
+### Your data
 
-* Python
-* Speech processing and conversational agent logic - AssemblyAI
-* Email generation, summarization, and delivery - OpenAI API
-* Relationship memory and personalization logic
+- Email stays in Gmail. The server fetches it when you open it and doesn't keep a copy.
+- Recordings go to AssemblyAI to be transcribed. Text goes to OpenAI, through AICredits, only when you ask for a draft, reply or summary.
+- Firestore stores your name and email address, the relationships you've mentioned, and, for scheduled emails, the recipient, subject, send time and an encrypted Google token. The token is deleted once the email is sent, cancelled or fails.
 
-### Frontend
+You can revoke access at any time in your Google Account settings.
 
-* React
-* Real-time UI for email composition and review
-* Voice interaction interface
-* Email summary and edit visualization
+## Running it locally
 
----
+You need Python 3.10+, Node.js, and the keys described below.
 
-## Setup Instructions
-
-### Prerequisites
-
-* Python 3.9+
-* Node.js and npm
-* Virtual environment (recommended)
-
----
-
-## Backend Setup
+**Backend**, on http://localhost:5001:
 
 ```bash
 cd backend
 python -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
+cp .env.example .env        # then fill it in
+python app.py
 ```
 
-Run the backend from the project root:
-
-```bash
-python -m backend.app
-```
-
----
-
-## Frontend Setup
+**Frontend**, on http://localhost:3000:
 
 ```bash
 cd frontend
@@ -125,96 +60,66 @@ npm install
 npm start
 ```
 
-For a production build:
+### Keys
+
+All of these go in `backend/.env`. [`.env.example`](backend/.env.example) describes each one.
+
+| Setting | Where to get it |
+| --- | --- |
+| `FLASK_SECRET_KEY` | Any long random string |
+| `AICREDITS_API_KEY` | [aicredits.in](https://aicredits.in/). Or set `OPENAI_API_KEY` to use [OpenAI](https://platform.openai.com/) directly |
+| `ASSEMBLYAI_API_KEY` | [assemblyai.com](https://www.assemblyai.com/) |
+| `GOOGLE_OAUTH_CREDENTIALS` | [Google Cloud Console](https://console.cloud.google.com/), see below |
+| `FIREBASE_CREDENTIALS` | Firebase service account. Optional: without it, scheduling and remembered relationships are off |
+
+For Google:
+
+1. Create a project and enable the **Gmail API** and **People API**.
+2. Under **APIs & Services → Credentials**, create an **OAuth client ID** of type **Web application**.
+3. Add `http://localhost:5001/auth/google/callback` as an authorized redirect URI.
+4. Download the JSON. Put it on one line in `GOOGLE_OAUTH_CREDENTIALS`, or save it as `backend/credentials.json`.
+
+### Tests
 
 ```bash
-npm run build
+cd backend && pip install -r requirements-dev.txt && python -m pytest
+cd frontend && npm test
 ```
 
----
+The backend tests run the real Google client library against an in-memory Gmail, so they need no keys.
 
-## Environment Variables & Credentials
+## Deploying
 
-This project requires external credentials that must **not** be committed to Git.
+- **Backend:** run `gunicorn wsgi:app` from `backend/`, with the settings above. Leave `APP_ENV` unset, and set `FRONTEND_URL` if the frontend isn't at `auag-assistant.vercel.app`.
+- **Frontend:** set `REACT_APP_API_BASE` to the backend's URL followed by `/api`, then `npm run build`.
 
-Create a `.env` file in the backend directory.
+Deploy both together, because they share an API.
 
-### Google Console (OAuth / API Credentials)
+Two limits to know about:
 
-1. Go to **Google Cloud Console**
-   [https://console.cloud.google.com/](https://console.cloud.google.com/)
+- Scheduled emails are sent by the backend process. If the host puts it to sleep, they go out when it next wakes.
+- The frontend and backend are on different domains, so browsers that block third-party cookies (Safari, for one) can't stay signed in. Serving both from one domain fixes this.
 
-2. Create or select a project.
+## How it's built
 
-3. Enable required APIs (Gmail API and People API).
-
-4. Navigate to:
-   **APIs & Services → Credentials**
-
-5. Create an **OAuth Client ID**.
-
-6. Download the credentials JSON and extract:
-
-   * Client ID
-   * Client Secret
-
----
-
-### AssemblyAI API Key
-
-AssemblyAI is used for speech-to-text processing.
-
-1. Log in at:
-   [https://www.assemblyai.com/](https://www.assemblyai.com/)
-
-2. Copy your **API Key** from the dashboard.
-
-3. Add it to `backend/.env`:
-
-```env
-ASSEMBLYAI_API_KEY=your_assemblyai_api_key
 ```
-
----
-
-### OpenAI API Key
-
-OpenAI is used for language understanding, email generation, summarization, and personalization.
-
-Add your API key to `backend/.env`:
-
-```env
-OPENAI_API_KEY=your_openai_api_key
+backend/            Flask
+  app.py            App setup, cross-site protection, error handling
+  routes/           HTTP endpoints: auth, mail, assistant
+  google_auth_web.py  Sign-in and encrypted credentials
+  gmail_client.py   Reading, building and sending email
+  contacts.py       Matching names and relationships to addresses
+  ai.py             Talks to the language model
+  email_writer.py   Drafting and revising
+  email_summarizer.py
+  transcriber.py    Speech to text (AssemblyAI)
+  scheduler.py      Sends scheduled emails when due
+  store.py          Firestore
+frontend/src/       React and Tailwind
+  api.js            Every backend call
+  components/  hooks/  lib/
 ```
-
-
----
-
-## How It Works
-
-1. The user speaks to the agent.
-2. The agent extracts intent (recipient, subject, body, edits, or summary request).
-3. Email content is generated, summarized, or updated.
-4. Recipient relationship context is applied when available.
-5. Changes are reflected instantly in the frontend.
-6. The user confirms the final email.
-7. The email is sent.
-
----
-
-## Use Cases
-
-* Hands-free email composition
-* Email summarization and review
-* Relationship-aware professional communication
-* Accessibility-focused workflows
-* Voice-first productivity tools
-* Scheduled emails
-
----
 
 ## License
 
-This project is licensed under the MIT License.
-
----
+MIT
